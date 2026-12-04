@@ -1,13 +1,26 @@
+﻿# Dependencies
 node_modules/
+
+# Next.js
 .next/
+out/
+
+# Build output
 dist/
 build/
-*.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Uploaded files
+uploads/
+
+# IDE and logs
 .idea/
 .vscode/
 *.log
-coverage/
