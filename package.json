@@ -1,14 +1,36 @@
 {
   "name": "job-application-tracker-portal",
+  "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/web", "apps/api"],
+  "packageManager": "npm@11.13.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
-    "dev": "concurrently \"npm run dev --workspace=apps/web\" \"npm run start:dev --workspace=apps/api\"",
-    "db:generate": "cd apps/api && npx prisma generate",
-    "db:migrate": "cd apps/api && npx prisma migrate dev",
-    "db:seed": "cd apps/api && npx ts-node prisma/seed.ts"
+    "dev": "concurrently -n API,WEB -c blue,green \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run start:dev --workspace=@job-tracker/api",
+    "dev:web": "npm run dev --workspace=@job-tracker/web",
+    "build": "npm run build:api && npm run build:web",
+    "build:api": "npm run build --workspace=@job-tracker/api",
+    "build:web": "npm run build --workspace=@job-tracker/web",
+    "start:api": "npm run start:prod --workspace=@job-tracker/api",
+    "start:web": "npm run start --workspace=@job-tracker/web",
+    "db:generate": "npm run db:generate --workspace=@job-tracker/api",
+    "db:migrate": "npm run db:migrate --workspace=@job-tracker/api",
+    "db:deploy": "npm run db:deploy --workspace=@job-tracker/api",
+    "db:seed": "npm run db:seed --workspace=@job-tracker/api"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
+  },
+  "overrides": {
+    "effect": "3.22.1"
+  },
+  "dependencies": {
+    "@nestjs/jwt": "^12.0.5"
   }
 }
