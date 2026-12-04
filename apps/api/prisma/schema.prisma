@@ -1,165 +1,262 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  OA
+  SCREEN
+  TECH
+  HM
+  OFFER
+  REJECT
+  ACCEPTED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum DocumentType {
+  RESUME
+  COVER_LETTER
+  PORTFOLIO
+  OTHER
+}
+
+enum ReminderStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum ReminderChannel {
+  IN_APP
+  EMAIL
 }
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  passwordHash  String
-  firstName     String
-  lastName      String
-  avatarUrl     String?
-  role          String    @default("user")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  applications Application[]
-  companies    Company[]
-  contacts     Contact[]
-  tasks        Task[]
-  documents    Document[]
-  notes        Note[]
-  accounts     Account[]
-  sessions     Session[]
-}
-
-model Account {
-  id                String  @id @default(uuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-}
-
-model Session {
   id           String   @id @default(uuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  avatarUrl    String?
+  role         UserRole @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-model Application {
-  id          String     @id @default(uuid())
-  userId      String
-  companyId   String?
-  contactId   String?
-  jobTitle    String
-  jobUrl      String?
-  status      String     @default("applied")
-  source      String?
-  salaryMin   Int?
-  salaryMax   Int?
-  currency    String?
-  appliedAt   DateTime?
-  followUpAt  DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  applications  Application[]
+  companies     Company[]
+  contacts      Contact[]
+  tasks         Task[]
+  reminders     Reminder[]
+  documents     Document[]
+  notes         Note[]
+  reports       Report[]
+  stageHistory  ApplicationStageHistory[]
+  refreshTokens RefreshToken[]
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  tasks   Task[]
-  documents Document[]
-  notes   Note[]
+  @@index([createdAt])
 }
 
 model Company {
-  id          String   @id @default(uuid())
-  userId      String
-  name        String
-  website     String?
-  industry    String?
-  location    String?
-  size        String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  website   String?
+  industry  String?
+  location  String?
+  size      String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   applications Application[]
-  contacts    Contact[]
+  contacts     Contact[]
+
+  @@unique([userId, name])
+  @@index([userId])
 }
 
 model Contact {
-  id          String   @id @default(uuid())
-  userId      String
-  companyId   String?
-  firstName   String
-  lastName    String
-  email       String?
-  phone       String?
-  role        String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  userId    String
+  companyId String?
+  firstName String
+  lastName  String
+  email     String?
+  phone     String?
+  role      String?
+  linkedin  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company  Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company      Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
   applications Application[]
-  tasks    Task[]
-  notes    Note[]
+  tasks        Task[]
+  notes        Note[]
+
+  @@index([userId])
+  @@index([companyId])
+}
+
+model Application {
+  id              String            @id @default(uuid())
+  userId          String
+  companyId       String?
+  contactId       String?
+  jobTitle        String
+  jobUrl          String?
+  status          ApplicationStatus @default(APPLIED)
+  source          String?
+  salaryMin       Int?
+  salaryMax       Int?
+  currency        String?           @default("INR")
+  location        String?
+  employmentType  String?
+  appliedAt       DateTime?
+  followUpAt      DateTime?
+  description     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company      Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contact      Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  tasks        Task[]
+  reminders    Reminder[]
+  documents    Document[]
+  notes        Note[]
+  stageHistory ApplicationStageHistory[]
+
+  @@index([userId, status])
+  @@index([userId, appliedAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([followUpAt])
 }
 
 model Task {
-  id          String   @id @default(uuid())
-  userId      String
+  id            String       @id @default(uuid())
+  userId        String
   applicationId String?
-  contactId   String?
-  title       String
-  description String?
-  dueDate     DateTime?
-  completed   Boolean  @default(false)
-  priority    String   @default("medium")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  contactId     String?
+  title         String
+  description   String?
+  dueDate       DateTime?
+  completed     Boolean      @default(false)
+  priority      TaskPriority @default(MEDIUM)
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
-  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  reminders   Reminder[]
+
+  @@index([userId, completed])
+  @@index([userId, dueDate])
+  @@index([applicationId])
+  @@index([contactId])
+}
+
+model Reminder {
+  id            String          @id @default(uuid())
+  userId        String
+  taskId        String?
+  applicationId String?
+  title         String
+  message       String?
+  dueAt         DateTime
+  status        ReminderStatus  @default(PENDING)
+  channel       ReminderChannel @default(IN_APP)
+  sentAt        DateTime?
+  retryCount    Int             @default(0)
+  lastError     String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task        Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, dueAt])
+  @@index([taskId])
+  @@index([applicationId])
 }
 
 model Document {
-  id          String   @id @default(uuid())
-  userId      String
+  id            String       @id @default(uuid())
+  userId        String
   applicationId String?
-  fileName    String
-  fileUrl     String
-  mimeType    String?
-  size        Int?
-  createdAt   DateTime @default(now())
+  fileName      String
+  storagePath   String
+  mimeType      String
+  size          Int
+  documentType  DocumentType @default(OTHER)
+  createdAt     DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([applicationId])
 }
 
 model Note {
-  id          String   @id @default(uuid())
-  userId      String
+  id            String   @id @default(uuid())
+  userId        String
   applicationId String?
-  contactId   String?
-  title       String?
-  content     String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  contactId     String?
+  title         String?
+  content       String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
-  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([applicationId])
+  @@index([contactId])
+}
+
+model ApplicationStageHistory {
+  id            String            @id @default(uuid())
+  userId        String
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedAt     DateTime          @default(now())
+  comment       String?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, changedAt])
+  @@index([applicationId, changedAt])
 }
 
 model Report {
@@ -171,4 +268,22 @@ model Report {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@index([expiresAt])
 }
