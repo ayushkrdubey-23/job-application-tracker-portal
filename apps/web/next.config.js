@@ -4,6 +4,7 @@ const path = require("path");
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  turbopack: {},
   webpack: (config) => {
     config.resolve.alias["@"] = path.resolve(__dirname, ".");
     return config;
