@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
@@ -23,7 +23,6 @@ export default function CompaniesPage() {
 
   async function loadCompanies() {
     const res = await apiClient("/companies", {
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     if (res.ok) {
       const data = await res.json();
@@ -41,7 +40,6 @@ export default function CompaniesPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
         },
         body: JSON.stringify({ name }),
       });
@@ -63,7 +61,6 @@ export default function CompaniesPage() {
     if (!confirm("Delete this company?")) return;
     await apiClient(`/companies/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     loadCompanies();
   }
