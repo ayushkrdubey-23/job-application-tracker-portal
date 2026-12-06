@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
@@ -25,7 +25,6 @@ export default function RemindersPage() {
 
   async function loadReminders() {
     const res = await apiClient("/reminders", {
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     if (res.ok) {
       const data = await res.json();
@@ -43,7 +42,6 @@ export default function RemindersPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
         },
         body: JSON.stringify({ title, dueAt, channel: "IN_APP" }),
       });
@@ -65,7 +63,6 @@ export default function RemindersPage() {
   async function dismissReminder(id: string) {
     await apiClient(`/reminders/${id}/dismiss`, {
       method: "PATCH",
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     loadReminders();
   }
@@ -74,7 +71,6 @@ export default function RemindersPage() {
     if (!confirm("Delete this reminder?")) return;
     await apiClient(`/reminders/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     loadReminders();
   }
