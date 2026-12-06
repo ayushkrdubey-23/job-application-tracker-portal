@@ -1,13 +1,22 @@
 ﻿"use client";
-export const dynamic = 'force-dynamic';
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/context/auth-context";
 import { apiClient } from "@/services/api-client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const { login } = useAuth();
+
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -16,140 +25,220 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Password must contain at least 8 characters.");
       return;
     }
 
     setLoading(true);
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
-      const res = await apiClient("/auth/register", {
+      const registerResponse = await apiClient("/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, password }),
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: normalizedEmail,
+          password,
+        }),
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        setError(err.message || "Registration failed");
-        setLoading(false);
+      const registerData = await registerResponse.json().catch(() => ({}));
+
+      if (!registerResponse.ok) {
+        setError(
+          Array.isArray(registerData.message)
+            ? registerData.message.join(", ")
+            : registerData.message || "Registration failed.",
+        );
         return;
       }
 
-      const data = await res.json();
-      // Auto-login after registration
-      const loginRes = await apiClient("/auth/login", {
+      // Register does not issue tokens, so sign in using the new account.
+      const loginResponse = await apiClient("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password,
+        }),
       });
 
-      if (loginRes.ok) {
-        const loginData = await loginRes.json();
-        if (typeof window !== "undefined") {
-          localStorage.setItem("access_token", loginData.accessToken);
-          window.location.href = "/dashboard";
-        }
+      const loginData = await loginResponse.json().catch(() => ({}));
+
+      if (!loginResponse.ok) {
+        setError(
+          "Your account was created successfully, but automatic sign-in failed. Please sign in using your new account.",
+        );
+        return;
       }
-    } catch {
-      setError("An unexpected error occurred");
+
+      if (!loginData.accessToken || !loginData.user) {
+        setError(
+          "Your account was created, but the server returned an invalid login response. Please sign in.",
+        );
+        return;
+      }
+
+      login(loginData.accessToken, loginData.user);
+      router.replace("/dashboard");
+    } catch (requestError) {
+      console.error("Registration request failed:", requestError);
+      setError("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl font-bold text-center">Create account</CardTitle>
-          <p className="text-center text-slate-600 text-sm">
+          <CardTitle className="text-center text-2xl font-bold">
+            Create account
+          </CardTitle>
+          <p className="text-center text-sm text-slate-600">
             Start tracking your job applications today
           </p>
         </CardHeader>
+
         <CardContent className="space-y-4">
           {error && (
-            <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+            <div
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-xs text-red-700"
+            >
               {error}
             </div>
           )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="register-first-name"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
                   First name
                 </label>
                 <input
+                  id="register-first-name"
                   type="text"
+                  autoComplete="given-name"
                   required
-                  className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(event) => setFirstName(event.target.value)}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="register-last-name"
+                  className="mb-1 block text-sm font-medium text-slate-700"
+                >
                   Last name
                 </label>
                 <input
+                  id="register-last-name"
                   type="text"
+                  autoComplete="family-name"
                   required
-                  className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                  className="h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(event) => setLastName(event.target.value)}
                 />
               </div>
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="register-email"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
                 Email address
               </label>
               <input
+                id="register-email"
                 type="email"
+                autoComplete="email"
                 required
-                className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
               />
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="register-password"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
                 Password
               </label>
               <input
+                id="register-password"
                 type="password"
-                required
+                autoComplete="new-password"
                 minLength={8}
-                className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                required
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
               />
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="register-confirm-password"
+                className="mb-1 block text-sm font-medium text-slate-700"
+              >
                 Confirm password
               </label>
               <input
+                id="register-confirm-password"
                 type="password"
+                autoComplete="new-password"
                 required
-                className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(event) => setConfirmPassword(event.target.value)}
               />
             </div>
+
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Creating account..." : "Create account"}
             </Button>
           </form>
+
           <p className="text-center text-sm text-slate-600">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-blue-600 hover:underline">
+            <Link
+              href="/login"
+              className="font-medium text-blue-600 hover:underline"
+            >
               Sign in
+            </Link>
+          </p>
+
+          <p className="text-center">
+            <Link
+              href="/"
+              className="text-sm text-slate-500 hover:text-blue-600"
+            >
+              Back to home
             </Link>
           </p>
         </CardContent>
@@ -157,10 +246,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-
-
-
-
-
-
