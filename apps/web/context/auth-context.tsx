@@ -1,7 +1,18 @@
-"use client";
+﻿"use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { setAccessToken, getAccessToken, apiClient } from "../services/api-client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import {
+  apiClient,
+  getAccessToken,
+  refreshAccessToken,
+  setAccessToken,
+} from "../services/api-client";
 
 interface AuthUser {
   id: string;
@@ -25,25 +36,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      setLoading(false);
-      setUser(null);
-      return;
-    }
+    setLoading(true);
 
     try {
-      const res = await apiClient("/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
+      // Restore the session using the HTTP-only refresh cookie.
+      // This works even when the in-memory access token is empty.
+      let token = getAccessToken();
+
+      if (!token) {
+        token = await refreshAccessToken();
+      }
+
+      if (!token) {
+        setAccessToken(null);
+        setUser(null);
+        return;
+      }
+
+      const response = await apiClient("/auth/me", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data);
-      } else {
+      if (!response.ok) {
+        setAccessToken(null);
         setUser(null);
+        return;
       }
-    } catch {
+
+      const userData = await response.json();
+      setUser(userData);
+    } catch (error) {
+      console.error("Session restoration failed:", error);
+      setAccessToken(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -51,44 +78,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
-  const login = useCallback((accessToken: string, userData: AuthUser) => {
-    setAccessToken(accessToken);
-    setUser(userData);
-  }, []);
+  const login = useCallback(
+    (accessToken: string, userData: AuthUser) => {
+      setAccessToken(accessToken);
+      setUser(userData);
+      setLoading(false);
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
-    setAccessToken(null);
-    setUser(null);
-    setLoading(false);
     try {
-      await apiClient("/auth/logout", { method: "POST" });
-    } catch {
-      // Ignore logout errors
-    }
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
+      // Send logout while the access token is still available.
+      await apiClient("/auth/logout", {
+        method: "POST",
+      });
+    } catch (error) {
+      console.error("Server logout request failed:", error);
+    } finally {
+      setAccessToken(null);
+      setUser(null);
+      setLoading(false);
+
+      if (typeof window !== "undefined") {
+        window.location.replace("/login");
+      }
     }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, logout, refresh }}
+    >
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
+  const context = useContext(AuthContext);
+
+  if (!context) {
     throw new Error("useAuth must be used within AuthProvider");
   }
-  return ctx;
+
+  return context;
 }
-
-
-
-
-
