@@ -1,5 +1,6 @@
 import { Global, Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthService } from "./auth.service.js";
 import { AuthController } from "./auth.controller.js";
 import { AccessTokenGuard } from "./access-token.guard.js";
@@ -7,6 +8,12 @@ import { AccessTokenGuard } from "./access-token.guard.js";
 @Global()
 @Module({
   imports: [
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 100,
+      },
+    ]),
     JwtModule.registerAsync({
       useFactory: () => {
         const accessSecret = process.env.JWT_ACCESS_SECRET;
