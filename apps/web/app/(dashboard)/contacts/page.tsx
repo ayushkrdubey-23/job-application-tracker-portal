@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from "react";
@@ -25,7 +25,6 @@ export default function ContactsPage() {
 
   async function loadContacts() {
     const res = await apiClient("/contacts", {
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     if (res.ok) {
       const data = await res.json();
@@ -43,7 +42,6 @@ export default function ContactsPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
         },
         body: JSON.stringify({ firstName, lastName, email }),
       });
@@ -67,7 +65,6 @@ export default function ContactsPage() {
     if (!confirm("Delete this contact?")) return;
     await apiClient(`/contacts/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}` },
     });
     loadContacts();
   }
