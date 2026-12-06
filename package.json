@@ -22,7 +22,10 @@
     "db:generate": "npm run db:generate --workspace=@job-tracker/api",
     "db:migrate": "npm run db:migrate --workspace=@job-tracker/api",
     "db:deploy": "npm run db:deploy --workspace=@job-tracker/api",
-    "db:seed": "npm run db:seed --workspace=@job-tracker/api"
+    "db:seed": "npm run db:seed --workspace=@job-tracker/api",
+    "test:api": "npm run test --workspace=@job-tracker/api",
+    "test:web": "npm run test --workspace=@job-tracker/web",
+    "test": "npm run test:api && npm run test:web"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
