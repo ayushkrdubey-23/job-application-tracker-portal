@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 export const dynamic = 'force-dynamic';
 
 import { useState } from "react";
@@ -51,7 +51,6 @@ export default function NewApplicationPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("access_token") ?? ""}`,
         },
         body: JSON.stringify({
           jobTitle: formData.jobTitle,
