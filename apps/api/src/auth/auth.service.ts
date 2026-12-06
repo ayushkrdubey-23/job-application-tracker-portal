@@ -114,59 +114,111 @@ export class AuthService {
     refreshToken: string;
   }> {
     const tokenHash = this.hashToken(refreshToken);
+    const now = new Date();
 
-    const stored = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
+    const result = await this.prisma.$transaction(async (tx) => {
+      const stored = await tx.refreshToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+
+      if (!stored) {
+        return { status: "invalid" as const };
+      }
+
+      if (stored.revokedAt) {
+        return {
+          status: "reuse" as const,
+          familyId: stored.familyId,
+        };
+      }
+
+      if (stored.expiresAt <= now) {
+        return { status: "expired" as const };
+      }
+
+      const revoked = await tx.refreshToken.updateMany({
+        where: {
+          id: stored.id,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { revokedAt: now },
+      });
+
+      if (revoked.count !== 1) {
+        return {
+          status: "reuse" as const,
+          familyId: stored.familyId,
+        };
+      }
+
+      const tokens = await this.generateTokens(stored.user);
+
+      await tx.refreshToken.create({
+        data: {
+          userId: stored.userId,
+          tokenHash: this.hashToken(tokens.refreshToken),
+          familyId: stored.familyId,
+          expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+        },
+      });
+
+      return {
+        status: "success" as const,
+        user: {
+          id: stored.user.id,
+          email: stored.user.email,
+          firstName: stored.user.firstName,
+          lastName: stored.user.lastName,
+        },
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      };
     });
 
-    if (!stored) {
-      throw new UnauthorizedException("Invalid refresh token");
-    }
-
-    if (stored.revokedAt) {
+    if (result.status === "reuse") {
       await this.prisma.refreshToken.updateMany({
-        where: { familyId: stored.familyId },
+        where: { familyId: result.familyId },
         data: { revokedAt: new Date() },
       });
+
       throw new UnauthorizedException(
-        "Token reuse detected. Session revoked.",
+        "Refresh token reuse detected. Session revoked.",
       );
     }
 
-    if (stored.expiresAt < new Date()) {
+    if (result.status === "invalid") {
+      throw new UnauthorizedException("Invalid refresh token");
+    }
+
+    if (result.status === "expired") {
       throw new UnauthorizedException("Refresh token expired");
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revokedAt: new Date() },
-    });
-
-    const user = stored.user;
-    const tokens = await this.generateTokens(user);
-    await this.storeRefreshToken(
-      user.id,
-      tokens.refreshToken,
-      stored.familyId,
-    );
-
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-      },
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      user: result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     };
   }
 
-  async logout(userId: string): Promise<void> {
+  async logout(userId: string, refreshToken?: string): Promise<void> {
+    if (!refreshToken) {
+      return;
+    }
+
+    const tokenHash = this.hashToken(refreshToken);
+
     await this.prisma.refreshToken.updateMany({
-      where: { userId },
-      data: { revokedAt: new Date() },
+      where: {
+        userId,
+        tokenHash,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
     });
   }
 
